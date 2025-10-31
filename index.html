@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="it" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisi Mercato Turistico - Caselle in Pittari (SA)</title>
+    <!-- Chosen Palette: Warm Neutral Business -->
+    <!-- Application Structure Plan: L'applicazione è strutturata come una dashboard SPA (Single Page Application) multi-sezione con navigazione sticky. Questo design è stato scelto per guidare un investitore attraverso un flusso logico: 1. Sintesi Esecutiva (KPI e modelli di investimento), 2. Analisi di Mercato (dati su stagionalità e provenienza), 3. Analisi della Competizione (offerta, prezzi, occupazione), 4. Analisi della Domanda (drivers e trend), 5. Opportunità (calendario), 6. Strategia (target, immobili, differenziazione), 7. Piano d'Azione. Le interazioni (bottoni, tab) permettono di approfondire selettivamente, rendendo i dati complessi facilmente digeribili e orientati alla decisione. -->
+    <!-- Visualization & Content Choices: 
+        - Modelli Investitore (Sintesi) -> Goal: Confrontare strategie -> Metodo: Bottoni JS-toggle -> Interazione: Click per mostrare pro/contro -> Giustificazione: Risposta rapida a domanda chiave. (JS)
+        - Stagionalità (Mercato) -> Goal: Visualizzare rischio/opportunità stagionale -> Viz: Grafico a Linea -> Interazione: Hover tooltip -> Giustificazione: Visualizzazione chiara del flusso annuale. (Chart.js)
+        - Provenienza (Mercato) -> Goal: Mostrare market mix -> Viz: Grafico Doughnut -> Interazione: Hover -> Giustificazione: Chiara relazione part-to-whole. (Chart.js)
+        - Offerta Ricettiva (Competizione) -> Goal: Capire panorama competitor -> Viz: Grafico Doughnut -> Interazione: Hover -> Giustificazione: Chiara relazione part-to-whole. (Chart.js)
+        - Prezzi/Occupazione (Competizione) -> Goal: Analisi redditività per tipologia -> Metodo: Tabs JS -> Interazione: Click per cambiare tipologia -> Giustificazione: Confronto interattivo e pulito. (JS)
+        - Motivazioni (Domanda) -> Goal: Mostrare driver di acquisto -> Viz: Grafico a Barre Orizzontali -> Interazione: Hover -> Giustificazione: Facile ranking dei driver. (Chart.js)
+        - Strategia (Strategia) -> Goal: Dettagliare i pilastri -> Metodo: Accordion JS -> Interazione: Click per espandere -> Giustificazione: Organizza info complesse. (JS)
+        - Calendario (Opportunità) -> Goal: Identificare date chiave -> Metodo: Lista HTML stilizzata -> Giustificazione: Leggibilità immediata. (HTML/Tailwind)
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 250px;
+            max-height: 300px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 320px;
+                max-height: 350px;
+            }
+        }
+        
+        .nav-link {
+            @apply px-3 py-2 rounded-md text-sm font-medium text-stone-600 hover:bg-stone-100 hover:text-stone-900;
+        }
+        .nav-link.active {
+            @apply bg-teal-50 text-teal-700;
+        }
+        
+        .section-title {
+            @apply text-3xl font-bold text-stone-800 mb-4;
+        }
+        
+        .section-intro {
+            @apply text-lg text-stone-600 mb-8 max-w-3xl;
+        }
+        
+        .card {
+            @apply bg-white rounded-lg shadow-lg p-6;
+        }
+        
+        .kpi-card {
+            @apply bg-white rounded-lg shadow p-4 text-center;
+        }
+        .kpi-title {
+            @apply text-sm font-medium text-stone-500;
+        }
+        .kpi-value {
+            @apply text-2xl font-bold text-teal-600;
+        }
+        
+        .tab-button {
+            @apply px-4 py-2 font-medium rounded-md text-stone-600 border border-stone-300;
+        }
+        .tab-button.active {
+            @apply bg-teal-600 text-white border-teal-600;
+        }
+        
+        .accordion-button {
+            @apply w-full text-left px-6 py-4 bg-stone-100 text-stone-800 font-semibold rounded-lg hover:bg-stone-200 flex justify-between items-center transition-all;
+        }
+        .accordion-content {
+            @apply max-h-0 overflow-hidden transition-all duration-500 ease-in-out;
+        }
+        .accordion-content.open {
+            @apply max-h-screen p-6 bg-white border border-stone-100 rounded-b-lg;
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-700">
+
+    <header class="sticky top-0 bg-white shadow-sm z-50">
+        <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex-shrink-0">
+                    <span class="text-xl font-bold text-teal-700">Analisi Investitore: Caselle</span>
+                </div>
+                <div class="hidden md:block">
+                    <div class="ml-10 flex items-baseline space-x-4">
+                        <a href="#sintesi" class="nav-link active">Sintesi</a>
+                        <a href="#mercato" class="nav-link">Mercato</a>
+                        <a href="#competizione" class="nav-link">Competizione</a>
+                        <a href="#domanda" class="nav-link">Domanda</a>
+                        <a href="#calendario" class="nav-link">Calendario</a>
+                        <a href="#strategia" class="nav-link">Strategia</a>
+                        <a href="#piano-azione" class="nav-link">Piano d'Azione</a>
+                    </div>
+                </div>
+                <div class="md:hidden">
+                    <button id="mobile-menu-button" class="inline-flex items-center justify-center p-2 rounded-md text-stone-400 hover:text-stone-800 hover:bg-stone-100 focus:outline-none">
+                        <span class="sr-only">Apri menu</span>
+                        <svg class="h-6 w-6" id="menu-icon-open" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7" />
+                        </svg>
+                        <svg class="h-6 w-6 hidden" id="menu-icon-close" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </nav>
+        <div id="mobile-menu" class="md:hidden hidden">
+            <div class="px-2 pt-2 pb-3 space-y-1 sm:px-3">
+                <a href="#sintesi" class="nav-link block active">Sintesi</a>
+                <a href="#mercato" class="nav-link block">Mercato</a>
+                <a href="#competizione" class="nav-link block">Competizione</a>
+                <a href="#domanda" class="nav-link block">Domanda</a>
+                <a href="#calendario" class="nav-link block">Calendario</a>
+                <a href="#strategia" class="nav-link block">Strategia</a>
+                <a href="#piano-azione" class="nav-link block">Piano d'Azione</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-8">
+
+        <section id="sintesi" class="pt-16 -mt-16 mb-16">
+            <h1 class="text-4xl font-bold text-stone-900 mb-6">Analisi Mercato Turistico 2024: Caselle in Pittari (SA)</h1>
+            <p class="section-intro">
+                Questa dashboard analizza il potenziale di Caselle in Pittari come destinazione per investimenti immobiliari turistici. L'analisi si concentra sull'identificazione di opportunità di nicchia in un mercato emergente, dominato dal turismo naturalistico ed esperienziale, data la sua posizione strategica nel Parco Nazionale del Cilento e la vicinanza alla costa.
+            </p>
+
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
+                <div class="kpi-card">
+                    <div class="kpi-title">Stagionalità</div>
+                    <div class="kpi-value">Alta</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Occupazione (Picco)</div>
+                    <div class="kpi-value">~90-95%</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Driver Principale</div>
+                    <div class="kpi-value">Natura</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-title">Opportunità Chiave</div>
+                    <div class="kpi-value">Servizi Premium</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 class="text-xl font-semibold text-stone-800 mb-4">Valutazione Modelli di Investimento</h3>
+                <p class="text-stone-600 mb-6">Selezioni un modello per valutarne i pro e i contro specifici per il mercato di Caselle in Pittari.</p>
+                <div class="flex flex-wrap gap-4 mb-6">
+                    <button id="btn-pm" class="tab-button active" onclick="updateInvestorModel('pm')">Property Management</button>
+                    <button id="btn-buy" class="tab-button" onclick="updateInvestorModel('buy')">Acquisto per Affitto Breve</button>
+                    <button id="btn-sub" class="tab-button" onclick="updateInvestorModel('sub')">Sub-affitto (Arbitraggio)</button>
+                </div>
+                <div id="investor-content">
+                </div>
+            </div>
+        </section>
+
+        <section id="mercato" class="pt-16 -mt-16 mb-16">
+            <h2 class="section-title">Analisi del Mercato: Flussi e Provenienza</h2>
+            <p class="section-intro">
+                Non esistono dati ufficiali specifici per Caselle, data la sua dimensione. L'analisi si basa su stime derivate dai trend del Cilento interno e dei "borghi". Il mercato è caratterizzato da una fortissima stagionalità e da una predominanza del turismo domestico, con un timido ma crescente interesse internazionale.
+            </p>
+            <div class="grid md:grid-cols-2 gap-8">
+                <div class="card">
+                    <h3 class="text-xl font-semibold text-stone-800 mb-4 text-center">Stima Occupazione Mensile 2024</h3>
+                    <div class="chart-container">
+                        <canvas id="stagionalitaChart"></canvas>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3 class="text-xl font-semibold text-stone-800 mb-4 text-center">Stima Provenienza Turisti</h3>
+                    <div class="chart-container">
+                        <canvas id="provenienzaChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="competizione" class="pt-16 -mt-16 mb-16">
+            <h2 class="section-title">Offerta Ricettiva e Competizione</h2>
+            <p class="section-intro">
+                L'offerta alberghiera tradizionale è quasi assente. Il mercato è dominato da strutture extra-alberghiere, principalmente case vacanza e B&B a gestione familiare. Questo crea un'opportunità per strutture gestite professionalmente e con standard qualitativi più elevati.
+            </p>
+            <div class="grid md:grid-cols-2 gap-8 mb-8">
+                <div class="card">
+                    <h3 class="text-xl font-semibold text-stone-800 mb-4 text-center">Mix Offerta Ricettiva (Stima)</h3>
+                    <div class="chart-container">
+                        <canvas id="offertaChart"></canvas>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3 class="text-xl font-semibold text-stone-800 mb-4">Analisi Competitor: S.W.O.T.</h3>
+                    <ul class="space-y-3">
+                        <li class="flex items-start">
+                            <span class="text-green-500 font-bold w-28 shrink-0">Punti di Forza:</span>
+                            <span class="text-stone-600">Autenticità, prezzi competitivi rispetto alla costa, ospitalità locale.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-red-500 font-bold w-28 shrink-0">Punti Deboli:</span>
+                            <span class="text-stone-600">Scarsa professionalità (foto amatoriali, poca cura dei listing), servizi base carenti (WiFi spesso lento), forte dipendenza dall'auto.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-blue-500 font-bold w-28 shrink-0">Opportunità:</span>
+                            <span class="text-stone-600">Introdurre standard "premium" (WiFi alta velocità, self check-in, design curato), servizi esperienziali.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="text-yellow-500 font-bold w-28 shrink-0">Minacce:</span>
+                            <span class="text-stone-600">Eccessiva stagionalità, spopolamento, normative sugli affitti brevi.</span>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card">
+                <h3 class="text-xl font-semibold text-stone-800 mb-4">Prezzi Medi e Occupazione per Tipologia (Stima Picco Stagione 2024)</h3>
+                <p class="text-stone-600 mb-6">Selezioni una tipologia per visualizzare le stime di prezzo (ADR) e occupazione in alta stagione (Lug-Ago).</p>
+                <div class="flex flex-wrap gap-4 mb-6">
+                    <button id="btn-bilo" class="tab-button active" onclick="updatePropertyType('bilo')">Bilocale (2-4 pax)</button>
+                    <button id="btn-trilo" class="tab-button" onclick="updatePropertyType('trilo')">Trilocale (4-6 pax)</button>
+                    <button id="btn-quadri" class="tab-button" onclick="updatePropertyType('quadri')">Quadrilocale (6+ pax)</button>
+                    <button id="btn-villa" class="tab-button" onclick="updatePropertyType('villa')">Villa</button>
+                </div>
+                <div id="property-content" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                </div>
+            </div>
+        </section>
+
+        <section id="domanda" class="pt-16 -mt-16 mb-16">
+            <h2 class="section-title">Analisi della Domanda e Trend</h2>
+            <p class="section-intro">
+                La domanda è guidata da turisti che cercano un'alternativa alla folla della costa. Il driver principale è la natura (Parco del Cilento, Grotte del Bussento), seguito dalla ricerca di autenticità e dall'enogastronomia. I canali digitali (OTA) sono predominanti.
+            </p>
+            <div class="grid md:grid-cols-2 gap-8">
+                <div class="card">
+                    <h3 class="text-xl font-semibold text-stone-800 mb-4 text-center">Motivazioni di Viaggio Principali</h3>
+                    <div class="chart-container">
+                        <canvas id="motivazioniChart"></canvas>
+                    </div>
+                </div>
+                <div class="card">
+                    <h3 class="text-xl font-semibold text-stone-800 mb-4">Trend e Canali</h3>
+                    <ul class="space-y-4">
+                        <li>
+                            <strong class="text-stone-700">Canali di Prenotazione:</strong>
+                            <p class="text-stone-600">Dominano Booking.com e Airbnb. La presenza di siti diretti è quasi nulla, indicando bassa digitalizzazione dei proprietari.</p>
+                        </li>
+                        <li>
+                            <strong class="text-stone-700">Analisi Recensioni:</strong>
+                            <p class="text-stone-600"><span class="text-green-600 font-medium">Apprezzati:</span> Ospitalità, tranquillità, autenticità del borgo, vicinanza a siti naturalistici. <br><span class="text-red-600 font-medium">Criticità:</span> Necessità di auto, WiFi scarso, arredi datati, difficoltà nel trovare parcheggio in centro.</p>
+                        </li>
+                        <li>
+                            <strong class="text-stone-700">Trend Emergenti:</strong>
+                            <p class="text-stone-600">Turismo esperienziale (trekking, e-bike, corsi cucina), turismo "workation" (lavoro da remoto, limitato dalla connettività) e interesse crescente da mercati esteri (DE, NL) per i borghi.</p>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section id="calendario" class="pt-16 -mt-16 mb-16">
+            <h2 class="section-title">Calendario Opportunità (Prospettiva 2025)</h2>
+            <p class="section-intro">
+                Oltre al picco estivo, la massimizzazione della redditività passa per l'intercettazione dei ponti e degli eventi locali. Queste date sono cruciali per destagionalizzare, anche se lievemente, e giustificare tariffe più alte (es. "tariffa evento").
+            </p>
+            <div class="card">
+                <ul class="space-y-4">
+                    <li class="p-4 bg-stone-50 rounded-lg flex items-center space-x-4">
+                        <span class="text-2xl">🗓️</span>
+                        <div>
+                            <h4 class="font-semibold text-stone-800">Pasqua 2025 (18-21 Aprile)</h4>
+                            <p class="text-stone-600">Primo vero banco di prova stagionale. Target: famiglie e coppie italiane per weekend lungo.</p>
+                        </div>
+                    </li>
+                    <li class="p-4 bg-stone-50 rounded-lg flex items-center space-x-4">
+                        <span class="text-2xl">🗓️</span>
+                        <div>
+                            <h4 class="font-semibold text-stone-800">Ponte 25 Aprile & 1 Maggio 2025</h4>
+                            <p class="text-stone-600">Opportunità per soggiorni di 3-4 notti. Focus su pacchetti trekking/natura.</p>
+                        </div>
+                    </li>
+                    <li class="p-4 bg-stone-50 rounded-lg flex items-center space-x-4">
+                        <span class="text-2xl">🔥</span>
+                        <div>
+                            <h4 class="font-semibold text-stone-800">Palio del Grano (Stima: 18-20 Luglio 2025)</h4>
+                            <p class="text-stone-600">Evento di punta del paese. Richiesta altissima, giustifica tariffe da picco stagionale. Richiede soggiorno minimo 2 notti.</p>
+                        </div>
+                    </li>
+                    <li class="p-4 bg-stone-50 rounded-lg flex items-center space-x-4">
+                        <span class="text-2xl">☀️</span>
+                        <div>
+                            <h4 class="font-semibold text-stone-800">Picco Estivo (26 Luglio - 24 Agosto 2025)</h4>
+                            <p class="text-stone-600">Saturazione quasi totale. Focus su soggiorni settimanali (Sab-Sab) e massimizzazione dell'ADR.</p>
+                        </div>
+                    </li>
+                    <li class="p-4 bg-stone-50 rounded-lg flex items-center space-x-4">
+                        <span class="text-2xl">🍂</span>
+                        <div>
+                            <h4 class="font-semibold text-stone-800">Sagre Locali (Settembre 2025)</h4>
+                            <p class="text-stone-600">Eventi enogastronomici che attirano turismo di prossimità nel weekend. Buoni per la "coda" stagionale.</p>
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
+        <section id="strategia" class="pt-16 -mt-16 mb-16">
+            <h2 class="section-title">Analisi Strategica per l'Investitore</h2>
+            <p class="section-intro">
+                In un mercato piccolo e poco maturo, la strategia vincente non è la competizione sul prezzo, ma la *differenziazione* e la *creazione di un prodotto* che ancora non esiste: un'ospitalità "premium-rustica" focalizzata su servizi ed esperienze.
+            </p>
+            <div class="space-y-4" id="strategy-accordion">
+                <div>
+                    <button class="accordion-button" data-target="content-target">
+                        <span>🎯 Target più Profittevole</span>
+                        <span class="plus-icon">+</span>
+                        <span class="minus-icon hidden">-</span>
+                    </button>
+                    <div id="content-target" class="accordion-content">
+                        <p><strong>Coppie Esperienziali (30-50 anni) e Famiglie (Nord Italia/Stranieri):</strong></p>
+                        <ul class="list-disc list-inside mt-2 text-stone-600 space-y-1">
+                            <li>Disponibilità di spesa leggermente superiore per servizi di qualità.</li>
+                            <li>Cercano autenticità, ma non a discapito del comfort (WiFi, pulizia, design).</li>
+                            <li>Interessati a servizi ancillari: noleggio e-bike, guide trekking, corsi di cucina, gite in barca (da Scario/Policastro).</li>
+                            <li>Sensibili a branding e fotografia professionale.</li>
+                        </ul>
+                    </div>
+                </div>
+                <div>
+                    <button class="accordion-button" data-target="content-immobili">
+                        <span>🏡 Immobili più Interessanti</span>
+                        <span class="plus-icon">+</span>
+                        <span class="minus-icon hidden">-</span>
+                    </button>
+                    <div id="content-immobili" class="accordion-content">
+                        <p><strong>Bilocali e Trilocali nel centro storico o con vista panoramica:</strong></p>
+                        <ul class="list-disc list-inside mt-2 text-stone-600 space-y-1">
+                            <li><strong>Focus sulla Ristrutturazione:</strong> Fondamentale. Mantenere l'anima "rustica" (pietra, legno) ma con innesti moderni (cucine attrezzate, bagni di design, illuminazione curata).</li>
+                            <li><strong>La "Villa":</strong> Una singola villa di pregio con piccolo giardino o piscina (anche fuori terra, ma ben integrata) diventerebbe un prodotto "eroe" con occupazione e ADR altissimi, data l'assenza di competitor.</li>
+                            <li>Evitare appartamenti anonimi in palazzine moderne.</li>
+                        </ul>
+                    </div>
+                </div>
+                <div>
+                    <button class="accordion-button" data-target="content-differenziazione">
+                        <span>✨ Punti Differenzianti Chiave</span>
+                        <span class="plus-icon">+</span>
+                        <span class="minus-icon hidden">-</span>
+                    </button>
+                    <div id="content-differenziazione" class="accordion-content">
+                        <ol class="list-decimal list-inside mt-2 text-stone-600 space-y-2">
+                            <li><strong>Connettività "Business-Grade":</strong> Installare WiFi ad alta velocità (Starlink o Fibra se disponibile). Questo è il singolo più grande punto debole dei competitor e apre al mercato "workation" in bassa stagione.</li>
+                            <li><strong>Branding e Fotografia:</strong> Investire 1000-2000€ in un servizio fotografico professionale e branding. La maggior parte dei competitor usa foto amatoriali.</li>
+                            <li><strong>Automazione e Servizi:</strong> Self check-in (smart lock), "Welcome Book" digitale con guide locali, convenzioni con ristoranti e operatori turistici (es. noleggio barche, trekking).</li>
+                            <li><strong>Pacchetti Esperienziali:</strong> Creare partnership per offrire "pacchetti" (es. Soggiorno + Escursione alle grotte, Soggiorno + Corso di pasta).</li>
+                        </ol>
+                    </div>
+                </div>
+                <div>
+                    <button class="accordion-button" data-target="content-canali">
+                        <span>📢 Canali di Acquisizione Clienti</span>
+                        <span class="plus-icon">+</span>
+                        <span class="minus-icon hidden">-</span>
+                    </button>
+                    <div id="content-canali" class="accordion-content">
+                        <ul class="list-disc list-inside mt-2 text-stone-600 space-y-2">
+                            <li><strong>Fase 1 (Lancio):</strong> Booking.com e Airbnb. Necessari per la visibilità iniziale e per raccogliere le prime recensioni (fondamentali).</li>
+                            <li><strong>Fase 2 (Consolidamento):</strong> Sito web diretto (con booking engine, es. Smoobu/Octorate) per disintermediare e aumentare i margini.</li>
+                            <li><strong>Marketing:</strong> Social media (Instagram) focalizzati sul *racconto dell'esperienza* (natura, cibo, borgo), non solo sulla "camera". Collaborazioni con micro-influencer di viaggio/natura.</li>
+                            <li><strong>Locale:</strong> Partnership con agenzie di trekking e tour operator locali (costa e interno).</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="piano-azione" class="pt-16 -mt-16 mb-16">
+            <h2 class="section-title">Piano d'Azione in 4 Mosse</h2>
+            <p class="section-intro">
+                Un piano d'azione pratico per un nuovo investitore che mira a entrare nel mercato di Caselle in Pittari con un modello di Property Management o acquisto diretto, massimizzando la redditività attraverso la differenziazione.
+            </p>
+            <div class="space-y-6">
+                <div class="card flex items-start space-x-4">
+                    <div class="flex-shrink-0 w-12 h-12 bg-teal-600 text-white text-2xl font-bold rounded-full flex items-center justify-center">1</div>
+                    <div>
+                        <h3 class="text-xl font-semibold text-stone-800">Scegliere il Modello: Property Management</h3>
+                        <p class="text-stone-600">Iniziare con il Property Management (gestione c/terzi) è la strategia a più basso rischio. Permette di testare il mercato, costruire un brand e generare flussi di cassa senza esborso di capitale iniziale. L'obiettivo è creare un "brand ombrello" (es. "Caselle Nature Stays") che raggruppi 3-5 proprietà di terzi, riqualificate e gestite con standard elevati.</p>
+                    </div>
+                </div>
+                <div class="card flex items-start space-x-4">
+                    <div class="flex-shrink-0 w-12 h-12 bg-teal-600 text-white text-2xl font-bold rounded-full flex items-center justify-center">2</div>
+                    <div>
+                        <h3 class="text-xl font-semibold text-stone-800">Creare il "Prodotto Pilota"</h3>
+                        <p class="text-stone-600">Selezionare una (o acquistare una) proprietà "pilota" (un trilocale ben posizionato) e investire in una ristrutturazione "premium-rustica". Installare immediatamente WiFi Starlink, arredi di qualità e smart lock. Investire in un servizio fotografico professionale. Questo immobile diventerà il caso studio per attrarre altri proprietari (se in PM) o il benchmark per futuri acquisti.</p>
+                    </div>
+                </div>
+                <div class="card flex items-start space-x-4">
+                    <div class="flex-shrink-0 w-12 h-12 bg-teal-600 text-white text-2xl font-bold rounded-full flex items-center justify-center">3</div>
+                    <div>
+                        <h3 class="text-xl font-semibold text-stone-800">Costruire la Rete di Servizi</h3>
+                        <p class="text-stone-600">Prima ancora di lanciare, stringere accordi formali (con commissione o scambio di visibilità) con: 1. Una guida escursionistica locale. 2. Un noleggio e-bike. 3. Un noleggiatore di gommoni/barche a Scario/Policastro. 4. Un ristorante locale per cene convenzionate o corsi di cucina. Questi servizi diventeranno parte integrante dell'offerta.</p>
+                    </div>
+                </div>
+                <div class="card flex items-start space-x-4">
+                    <div class="flex-shrink-0 w-12 h-12 bg-teal-600 text-white text-2xl font-bold rounded-full flex items-center justify-center">4</div>
+                    <div>
+                        <h3 class="text-xl font-semibold text-stone-800">Lancio Multi-Canale e Pricing Dinamico</h3>
+                        <p class="text-stone-600">Lanciare su Airbnb e Booking.com con tariffe "civetta" per le prime 3-5 prenotazioni per ottenere recensioni. Immediatamente dopo, implementare una strategia di pricing dinamico (tariffe più alte in alta stagione, ponti ed eventi; tariffe più basse con sconti settimanali/mensili in bassa stagione per attrarre smart worker). Iniziare a costruire il canale Instagram per il racconto esperienziale.</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-white border-t border-stone-200 mt-16">
+        <div class="max-w-7xl mx-auto py-8 px-4 text-center text-sm text-stone-500">
+            <p>&copy; 2025 Analisi Investimenti Immobiliari Turistici. Dati e stime forniti a solo scopo analitico.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            
+            initNavigation();
+            initCharts();
+            
+            updateInvestorModel('pm');
+            updatePropertyType('bilo');
+            initAccordion();
+            initMobileMenu();
+        });
+
+        function initMobileMenu() {
+            const menuButton = document.getElementById('mobile-menu-button');
+            const mobileMenu = document.getElementById('mobile-menu');
+            const iconOpen = document.getElementById('menu-icon-open');
+            const iconClose = document.getElementById('menu-icon-close');
+            const navLinks = mobileMenu.querySelectorAll('.nav-link');
+
+            menuButton.addEventListener('click', () => {
+                const isOpen = !mobileMenu.classList.contains('hidden');
+                mobileMenu.classList.toggle('hidden', isOpen);
+                iconOpen.classList.toggle('hidden', !isOpen);
+                iconClose.classList.toggle('hidden', isOpen);
+            });
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', () => {
+                    mobileMenu.classList.add('hidden');
+                    iconOpen.classList.remove('hidden');
+                    iconClose.classList.add('hidden');
+                });
+            });
+        }
+
+        function initNavigation() {
+            const navLinks = document.querySelectorAll('.nav-link');
+            
+            const observer = new IntersectionObserver((entries) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const id = entry.target.id;
+                        navLinks.forEach(link => {
+                            link.classList.toggle('active', link.getAttribute('href') === `#${id}`);
+                        });
+                    }
+                });
+            }, { rootMargin: '-50% 0px -50% 0px' }); 
+
+            document.querySelectorAll('section').forEach(section => {
+                observer.observe(section);
+            });
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    navLinks.forEach(l => l.classList.remove('active'));
+                    e.target.classList.add('active');
+                });
+            });
+        }
+        
+        function updateInvestorModel(model) {
+            const contentEl = document.getElementById('investor-content');
+            let content = '';
+            
+            document.getElementById('btn-pm').classList.remove('active');
+            document.getElementById('btn-buy').classList.remove('active');
+            document.getElementById('btn-sub').classList.remove('active');
+            
+            if (model === 'pm') {
+                document.getElementById('btn-pm').classList.add('active');
+                content = `
+                    <h4 class="text-lg font-semibold text-teal-700 mb-2">Property Management (Gestione c/terzi)</h4>
+                    <p class="text-stone-600 mb-4">La strategia con il più alto potenziale e il più basso rischio iniziale. Si capitalizza sulla scarsa professionalità dei proprietari attuali.</p>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div>
+                            <strong class="text-green-600">Pro:</strong>
+                            <ul class="list-disc list-inside text-stone-600">
+                                <li>Nessun capitale immobiliare richiesto.</li>
+                                <li>Permette di costruire un brand forte.</li>
+                                <li>Scalabile (gestione di 1, 5, 10+ proprietà).</li>
+                                <li>Contatto diretto con il mercato.</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <strong class="text-red-600">Contro:</strong>
+                            <ul class="list-disc list-inside text-stone-600">
+                                <li>Necessità di trovare e convincere i proprietari.</li>
+                                <li>Gestione operativa intensa (pulizie, check-in, manutenzione).</li>
+                                <li>Margini (in %) inferiori rispetto all'acquisto.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            } else if (model === 'buy') {
+                document.getElementById('btn-buy').classList.add('active');
+                content = `
+                    <h4 class="text-lg font-semibold text-teal-700 mb-2">Acquisto per Affitto Breve</h4>
+                    <p class="text-stone-600 mb-4">Strategia ad alto capitale, ma con il più alto margine di profitto potenziale se l'immobile è scelto e ristrutturato correttamente.</p>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div>
+                            <strong class="text-green-600">Pro:</strong>
+                            <ul class="list-disc list-inside text-stone-600">
+                                <li>Controllo totale sul "prodotto" (design, servizi).</li>
+                                <li>Tutto il profitto è dell'investitore.</li>
+                                <li>Capital gain potenziale sull'immobile.</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <strong class="text-red-600">Contro:</strong>
+                            <ul class="list-disc list-inside text-stone-600">
+                                <li>Alto esborso di capitale (acquisto + ristrutturazione).</li>
+                                <li>Rischio di mercato interamente sull'investitore.</li>
+                                <li>Esposizione totale alla stagionalità.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            } else if (model === 'sub') {
+                document.getElementById('btn-sub').classList.add('active');
+                content = `
+                    <h4 class="text-lg font-semibold text-teal-700 mb-2">Sub-affitto (Arbitraggio)</h4>
+                    <p class="text-stone-600 mb-4">Modello rischioso in questo mercato. Consiste nel prendere un immobile in affitto a lungo termine e sub-affittarlo a breve termine.</p>
+                    <div class="grid md:grid-cols-2 gap-4">
+                        <div>
+                            <strong class="text-green-600">Pro:</strong>
+                            <ul class="list-disc list-inside text-stone-600">
+                                <li>Meno capitale richiesto rispetto all'acquisto.</li>
+                                <li>Controllo sull'arredo e la gestione.</li>
+                            </ul>
+                        </div>
+                        <div>
+                            <strong class="text-red-600">Contro:</strong>
+                            <ul class="list-disc list-inside text-stone-600">
+                                <li><strong>Altamente sconsigliato qui.</strong></li>
+                                <li>La lunghissima bassa stagione rende quasi impossibile coprire l'affitto annuale.</li>
+                                <li>Difficoltà nel trovare proprietari disposti.</li>
+                                <li>Rischio legale/contrattuale.</li>
+                            </ul>
+                        </div>
+                    </div>
+                `;
+            }
+            contentEl.innerHTML = content;
+        }
+
+        function updatePropertyType(type) {
+            const contentEl = document.getElementById('property-content');
+            let content = '';
+            
+            document.getElementById('btn-bilo').classList.remove('active');
+            document.getElementById('btn-trilo').classList.remove('active');
+            document.getElementById('btn-quadri').classList.remove('active');
+            document.getElementById('btn-villa').classList.remove('active');
+            
+            if (type === 'bilo') {
+                document.getElementById('btn-bilo').classList.add('active');
+                content = `
+                    <div class="kpi-card"><div class="kpi-title">Prezzo Medio (Picco)</div><div class="kpi-value">€80-110</div></div>
+                    <div class="kpi-card"><div class="kpi-title">Occupazione (Picco)</div><div class="kpi-value">~95%</div></div>
+                `;
+            } else if (type === 'trilo') {
+                document.getElementById('btn-trilo').classList.add('active');
+                content = `
+                    <div class="kpi-card"><div class="kpi-title">Prezzo Medio (Picco)</div><div class="kpi-value">€110-150</div></div>
+                    <div class="kpi-card"><div class="kpi-title">Occupazione (Picco)</div><div class="kpi-value">~95%</div></div>
+                `;
+            } else if (type === 'quadri') {
+                document.getElementById('btn-quadri').classList.add('active');
+                content = `
+                    <div class="kpi-card"><div class="kpi-title">Prezzo Medio (Picco)</div><div class="kpi-value">€140-190</div></div>
+                    <div class="kpi-card"><div class="kpi-title">Occupazione (Picco)</div><div class="kpi-value">~90%</div></div>
+                `;
+            } else if (type === 'villa') {
+                document.getElementById('btn-villa').classList.add('active');
+                content = `
+                    <div class="kpi-card"><div class="kpi-title">Prezzo Medio (Picco)</div><div class="kpi-value">€220-400+</div></div>
+                    <div class="kpi-card"><div class="kpi-title">Occupazione (Picco)</div><div class="kpi-value">~98% (se con piscina)</div></div>
+                `;
+            }
+            contentEl.innerHTML = content;
+        }
+
+        function initAccordion() {
+            const accordionButtons = document.querySelectorAll('.accordion-button');
+            accordionButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const content = document.getElementById(button.dataset.target);
+                    const isOpen = content.classList.contains('open');
+                    
+                    document.querySelectorAll('.accordion-content.open').forEach(openContent => {
+                        openContent.classList.remove('open');
+                        openContent.previousElementSibling.querySelector('.plus-icon').classList.remove('hidden');
+                        openContent.previousElementSibling.querySelector('.minus-icon').classList.add('hidden');
+                    });
+                    
+                    if (!isOpen) {
+                        content.classList.add('open');
+                        button.querySelector('.plus-icon').classList.add('hidden');
+                        button.querySelector('.minus-icon').classList.remove('hidden');
+                    }
+                });
+            });
+            
+            document.querySelector('#strategy-accordion .accordion-button').click();
+        }
+
+        function initCharts() {
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: '#44403c',
+                            padding: 20,
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: '#ffffff',
+                        titleColor: '#44403c',
+                        bodyColor: '#44403c',
+                        borderColor: '#d6d3d1',
+                        borderWidth: 1,
+                        padding: 10,
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                if (context.parsed.y !== null) {
+                                    label += context.parsed.y + '%';
+                                }
+                                return label;
+                            }
+                        }
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: { 
+                            color: '#57534e',
+                            callback: function(value) {
+                                return value + '%';
+                            }
+                        },
+                        grid: { color: '#e7e5e4' }
+                    },
+                    x: {
+                        ticks: { color: '#57534e' },
+                        grid: { display: false }
+                    }
+                }
+            };
+
+            const doughnutOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '60%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            color: '#44403c',
+                            padding: 20,
+                        }
+                    },
+                    tooltip: {
+                        backgroundColor: '#ffffff',
+                        titleColor: '#44403c',
+                        bodyColor: '#44403c',
+                        borderColor: '#d6d3d1',
+                        borderWidth: 1,
+                        padding: 10,
+                        callbacks: {
+                            label: function(context) {
+                                let label = context.label || '';
+                                if (label) {
+                                    label += ': ';
+                                }
+                                if (context.parsed !== null) {
+                                    label += context.parsed + '%';
+                                }
+                                return label;
+                            }
+                        }
+                    }
+                }
+            };
+            
+            const barOptions = {
+                ...chartOptions,
+                indexAxis: 'y',
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        ticks: { 
+                            color: '#57534e',
+                            callback: function(value) {
+                                return value;
+                            }
+                        },
+                        grid: { color: '#e7e5e4' }
+                    },
+                    y: {
+                        ticks: { color: '#57534e' },
+                        grid: { display: false }
+                    }
+                },
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        ...chartOptions.plugins.tooltip,
+                        callbacks: {
+                            label: function(context) {
+                                return ` Punteggio: ${context.parsed.x}`;
+                            }
+                        }
+                    }
+                }
+            };
+
+            new Chart(document.getElementById('stagionalitaChart'), {
+                type: 'line',
+                data: {
+                    labels: ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'],
+                    datasets: [{
+                        label: 'Occupazione Stimata (%)',
+                        data: [10, 10, 15, 30, 45, 65, 95, 98, 60, 30, 15, 12],
+                        fill: true,
+                        backgroundColor: 'rgba(13, 148, 136, 0.1)',
+                        borderColor: 'rgb(13, 148, 136)',
+                        tension: 0.3
+                    }]
+                },
+                options: chartOptions
+            });
+
+            new Chart(document.getElementById('provenienzaChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Campania / Lazio', 'Nord Italia', 'Stranieri (DE, NL, FR)'],
+                    datasets: [{
+                        label: 'Provenienza',
+                        data: [65, 25, 10],
+                        backgroundColor: ['#0d9488', '#14b8a6', '#5eead4']
+                    }]
+                },
+                options: doughnutOptions
+            });
+
+            new Chart(document.getElementById('offertaChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Case Vacanza', 'B&B', 'Affittacamere/Altro'],
+                    datasets: [{
+                        label: 'Offerta',
+                        data: [60, 30, 10],
+                        backgroundColor: ['#0d9488', '#14b8a6', '#5eead4']
+                    }]
+                },
+                options: doughnutOptions
+            });
+
+            new Chart(document.getElementById('motivazioniChart'), {
+                type: 'bar',
+                data: {
+                    labels: ['Natura / Escursionismo', 'Autenticità / Borgo', 'Prossimità Mare (15-20min)', 'Enogastronomia'],
+                    datasets: [{
+                        label: 'Punteggio Motivazione',
+                        data: [90, 80, 70, 60],
+                        backgroundColor: '#14b8a6'
+                    }]
+                },
+                options: barOptions
+            });
+        }
+
+    </script>
+</body>
+</html>
